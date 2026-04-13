@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的资料 - 同学录</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <h1>✨ 我的资料</h1>
+        <div class="subtitle">编辑我在同学录中的信息</div>
+    </div>
+
+    <nav class="nav">
+        <a href="/static/index.html">🏠 首页</a>
+        <a href="/static/students.html">👥 同学录</a>
+        <a href="/static/profile.html" class="active">✨ 我的资料</a>
+    </nav>
+
+    <div class="container">
+        <div id="msg" class="message-box hidden"></div>
+
+        <div class="card">
+            <h3>基本信息</h3>
+            <form id="profileForm">
+                <div class="form-group">
+                    <label>姓名</label>
+                    <input type="text" id="username" disabled style="background:#f5f5f5;">
+                </div>
+                <div class="form-group">
+                    <label>出生日期</label>
+                    <input type="date" name="birth_date" id="birth_date">
+                </div>
+                <div class="form-group">
+                    <label>联系电话</label>
+                    <input type="tel" name="phone" id="phone" placeholder="选填">
+                </div>
+                <div class="form-group">
+                    <label>微信号</label>
+                    <input type="text" name="wechat" id="wechat" placeholder="选填">
+                </div>
+                <div class="form-group">
+                    <label>毕业留言</label>
+                    <textarea name="message" id="message" placeholder="说点什么吧～"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">保存资料</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>微信二维码</h3>
+            <p style="color:#888;margin-bottom:15px;">上传微信二维码，方便小伙伴们加你～</p>
+
+            <div class="upload-area" id="uploadArea">
+                <input type="file" id="fileInput" accept="image/*">
+                <div id="uploadPreview">
+                    <p>📷 点击上传图片</p>
+                    <small style="color:#888;">支持 JPG、PNG、GIF、WebP，不超过2MB</small>
+                </div>
+            </div>
+            <div id="uploadMsg" class="message-box hidden" style="margin-top:15px;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+
+        // 加载网站设置
+        async function loadSiteTitle() {
+            try {
+                const res = await fetch(API_BASE + '/settings');
+                const data = await res.json();
+                if (data.success) {
+                    document.title = data.site_title + ' - 我的资料';
+                }
+            } catch (e) {}
+        }
+
+        async function loadProfile() {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                alert('请先登录');
+                location.href = '/static/index.html';
+                return;
+            }
+
+            try {
+                const res = await fetch(API_BASE + '/profile', {
+                    headers: {'Authorization': 'Bearer ' + token}
+                });
+
+                if (res.status === 401) {
+                    alert('登录已过期，请重新登录');
+                    localStorage.clear();
+                    location.href = '/static/index.html';
+                    return;
+                }
+
+                const data = await res.json();
+
+                if (data.profile) {
+                    document.getElementById('username').value = data.profile.username;
+                    document.getElementById('birth_date').value = data.profile.birth_date || '';
+                    document.getElementById('phone').value = data.profile.phone || '';
+                    document.getElementById('wechat').value = data.profile.wechat || '';
+                    document.getElementById('message').value = data.profile.message || '';
+
+                    if (data.profile.wechat_qr) {
+                        document.getElementById('uploadPreview').innerHTML =
+                            `<img src="${data.profile.wechat_qr}" style="max-width:150px;border-radius:10px;">`;
+                    }
+                }
+
+            } catch (err) {
+                showMsg('加载资料失败', 'error');
+            }
+        }
+
+        function showMsg(text, type) {
+            const msg = document.getElementById('msg');
+            msg.textContent = text;
+            msg.className = 'message-box ' + type;
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 3000);
+        }
+
+        // 保存资料
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const token = localStorage.getItem('token');
+
+            const res = await fetch(API_BASE + '/profile', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({
+                    birth_date: document.getElementById('birth_date').value,
+                    phone: document.getElementById('phone').value,
+                    wechat: document.getElementById('wechat').value,
+                    message: document.getElementById('message').value
+                })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                showMsg('保存成功！', 'success');
+            } else {
+                showMsg(data.error || '保存失败', 'error');
+            }
+        });
+
+        // 文件上传
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = 'var(--primary)';
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.style.borderColor = '';
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '';
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                handleFileUpload();
+            }
+        });
+
+        fileInput.addEventListener('change', handleFileUpload);
+
+        async function handleFileUpload() {
+            const token = localStorage.getItem('token');
+            const file = fileInput.files[0];
+            const uploadMsg = document.getElementById('uploadMsg');
+
+            if (!file) return;
+
+            // 预览
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('uploadPreview').innerHTML =
+                    `<img src="${e.target.result}" style="max-width:150px;border-radius:10px;">`;
+            };
+            reader.readAsDataURL(file);
+
+            // 上传
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadMsg.textContent = '上传中...';
+            uploadMsg.className = 'message-box';
+            uploadMsg.classList.remove('hidden', 'error', 'success');
+
+            try {
+                const res = await fetch(API_BASE + '/upload', {
+                    method: 'POST',
+                    headers: {'Authorization': 'Bearer ' + token},
+                    body: formData
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    uploadMsg.textContent = '上传成功！';
+                    uploadMsg.classList.add('success');
+                } else {
+                    uploadMsg.textContent = data.error;
+                    uploadMsg.classList.add('error');
+                }
+            } catch (err) {
+                uploadMsg.textContent = '上传失败';
+                uploadMsg.classList.add('error');
+            }
+
+            setTimeout(() => uploadMsg.classList.add('hidden'), 3000);
+        }
+
+        loadSiteTitle();
+        loadProfile();
+    </script>
+</body>
+</html>

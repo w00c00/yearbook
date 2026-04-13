@@ -1,0 +1,52 @@
+# Nginx 配置示例
+# 复制到 /etc/nginx/sites-available/yearbook.conf
+# 然后软链接到 /etc/nginx/sites-enabled/yearbook.conf
+
+server {
+    listen 80;
+    server_name yearbook.example.com;  # 修改为你的域名
+
+    root /var/www/yearbook/static;
+    index index.html;
+
+    # PHP 处理
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/var/run/php/php8.1-fpm.sock;  # 修改为你的 PHP 版本
+        fastcgi_param SCRIPT_FILENAME /var/www/yearbook$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    # API 路由
+    location /api/ {
+        alias /var/www/yearbook/;
+        try_files $uri /index.php?$query_string;
+    }
+
+    # 上传目录
+    location /uploads/ {
+        alias /var/www/yearbook/uploads/;
+    }
+
+    # 静态资源
+    location /static/ {
+        alias /var/www/yearbook/static/;
+        expires 30d;
+    }
+
+    # 禁止访问隐藏文件
+    location ~ /\. {
+        deny all;
+    }
+}
+
+# HTTPS 配置（推荐使用 Let's Encrypt）
+# server {
+#     listen 443 ssl;
+#     server_name yearbook.example.com;
+#
+#     ssl_certificate /etc/letsencrypt/live/yearbook.example.com/fullchain.pem;
+#     ssl_certificate_key /etc/letsencrypt/live/yearbook.example.com/privkey.pem;
+#
+#     # ... 同样的配置 ...
+# }

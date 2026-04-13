@@ -1,0 +1,36 @@
+# 配置文件（包含密钥）
+config.php
+
+# 数据库
+data/*.db
+data/*.sqlite
+
+# 上传的文件
+uploads/*
+!uploads/.gitkeep
+
+# Docker
+.dockerignore
+.docker/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+
+# PHP
+*.phar
+composer.lock
+
+# Node (如果有)
+node_modules/
+npm-debug.log
+yarn-error.log

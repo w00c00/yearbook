@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 同学录</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <h1>🔧 管理后台</h1>
+        <div class="subtitle">同学录管理</div>
+    </div>
+
+    <nav class="nav">
+        <a href="/static/index.html">🏠 返回首页</a>
+        <a href="/static/admin/index.html" class="active">🔧 管理后台</a>
+    </nav>
+
+    <div class="container">
+        <!-- 管理员登录 -->
+        <div id="loginSection" class="card">
+            <h2 class="page-title">管理员登录</h2>
+            <div id="loginMsg" class="message-box hidden"></div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label>管理员账号</label>
+                    <input type="text" name="username" required>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" name="password" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%">登录</button>
+            </form>
+        </div>
+
+        <!-- Tab 切换 -->
+        <div id="manageSection" class="hidden">
+            <div class="tabs">
+                <button class="tab active" onclick="showTab('users')">👥 用户列表</button>
+                <button class="tab" onclick="showTab('settings')">⚙️ 网站设置</button>
+            </div>
+
+            <!-- 用户管理 -->
+            <div class="card" id="usersTab">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+                    <h2>用户列表</h2>
+                </div>
+
+                <div id="msg" class="message-box hidden"></div>
+
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>姓名</th>
+                                <th>验证班主任</th>
+                                <th>生日</th>
+                                <th>电话</th>
+                                <th>微信</th>
+                                <th>毕业留言</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersBody">
+                            <tr><td colspan="8" style="text-align:center;">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 网站设置 -->
+            <div class="card hidden" id="settingsTab">
+                <h2>网站设置</h2>
+                <form id="settingsForm">
+                    <div class="form-group">
+                        <label>网站标题</label>
+                        <input type="text" name="site_title" id="siteTitleInput" placeholder="输入网站标题" required>
+                    </div>
+                    <div class="form-group">
+                        <label>网站副标题</label>
+                        <input type="text" name="site_subtitle" id="siteSubtitleInput" placeholder="输入网站副标题" required>
+                    </div>
+                    <div class="form-group">
+                        <label>注册验证问题</label>
+                        <input type="text" name="verification_question" id="verificationQuestionInput" placeholder="例如：班主任姓名" required>
+                    </div>
+                    <div class="form-group">
+                        <label>注册验证答案</label>
+                        <input type="text" name="verification_answer" id="verificationAnswerInput" placeholder="输入正确答案" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">保存设置</button>
+                </form>
+                <div id="settingsMsg" class="message-box hidden" style="margin-top:15px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+
+        function checkAdminLogin() {
+            const token = localStorage.getItem('admin_token');
+            if (token) {
+                document.getElementById('loginSection').classList.add('hidden');
+                document.getElementById('manageSection').classList.remove('hidden');
+                loadUsers();
+                loadSettings();
+                return true;
+            }
+            return false;
+        }
+
+        function showTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('usersTab').classList.add('hidden');
+            document.getElementById('settingsTab').classList.add('hidden');
+            if (tab === 'users') {
+                document.querySelector('.tab:nth-child(1)').classList.add('active');
+                document.getElementById('usersTab').classList.remove('hidden');
+            } else {
+                document.querySelector('.tab:nth-child(2)').classList.add('active');
+                document.getElementById('settingsTab').classList.remove('hidden');
+            }
+        }
+
+        async function loadSettings() {
+            try {
+                const res = await fetch(API_BASE + '/settings');
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('siteTitleInput').value = data.site_title || '';
+                    document.getElementById('siteSubtitleInput').value = data.site_subtitle || '';
+                    document.getElementById('verificationQuestionInput').value = data.verification_question || '';
+                    document.getElementById('verificationAnswerInput').value = data.verification_answer || '';
+                }
+            } catch (e) {}
+        }
+
+        document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const token = localStorage.getItem('admin_token');
+            const site_title = document.getElementById('siteTitleInput').value;
+            const site_subtitle = document.getElementById('siteSubtitleInput').value;
+            const verification_question = document.getElementById('verificationQuestionInput').value;
+            const verification_answer = document.getElementById('verificationAnswerInput').value;
+            const settingsMsg = document.getElementById('settingsMsg');
+
+            try {
+                const res = await fetch(API_BASE + '/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: JSON.stringify({
+                        site_title,
+                        site_subtitle,
+                        verification_question,
+                        verification_answer
+                    })
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    settingsMsg.textContent = '设置已保存！';
+                    settingsMsg.className = 'message-box success';
+                } else {
+                    settingsMsg.textContent = data.error;
+                    settingsMsg.className = 'message-box error';
+                }
+            } catch (e) {
+                settingsMsg.textContent = '保存失败';
+                settingsMsg.className = 'message-box error';
+            }
+
+            settingsMsg.classList.remove('hidden');
+            setTimeout(() => settingsMsg.classList.add('hidden'), 3000);
+        });
+
+        function showMsg(text, type) {
+            const msg = document.getElementById('msg');
+            msg.textContent = text;
+            msg.className = 'message-box ' + type;
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 3000);
+        }
+
+        // 管理员登录
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const msg = document.getElementById('loginMsg');
+            msg.classList.add('hidden');
+
+            const res = await fetch(API_BASE + '/admin/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    username: form.username.value,
+                    password: form.password.value
+                })
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                localStorage.setItem('admin_token', data.token);
+                location.reload();
+            } else {
+                msg.textContent = data.error;
+                msg.classList.remove('hidden', 'success');
+                msg.classList.add('error');
+            }
+        });
+
+        // 加载用户列表
+        async function loadUsers() {
+            const token = localStorage.getItem('admin_token');
+
+            try {
+                const res = await fetch(API_BASE + '/admin/users', {
+                    headers: {'Authorization': 'Bearer ' + token}
+                });
+
+                if (res.status === 401) {
+                    alert('登录已过期');
+                    logout();
+                    return;
+                }
+
+                const data = await res.json();
+
+                if (data.success) {
+                    renderUsers(data.users);
+                } else {
+                    showMsg(data.error, 'error');
+                }
+
+            } catch (err) {
+                showMsg('加载失败', 'error');
+            }
+        }
+
+        function renderUsers(users) {
+            const tbody = document.getElementById('usersBody');
+
+            if (users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">暂无用户</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = users.map(u => `
+                <tr>
+                    <td>${u.id}</td>
+                    <td>${u.username}</td>
+                    <td>${u.teacher_name_verify}</td>
+                    <td>${u.birth_date || '-'}</td>
+                    <td>${u.phone || '-'}</td>
+                    <td>${u.wechat || '-'}</td>
+                    <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;">${u.message || '-'}</td>
+                    <td>
+                        <button onclick="deleteUser(${u.id}, '${u.username}')" class="btn btn-danger btn-small">删除</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function deleteUser(id, username) {
+            if (!confirm(`确定要删除用户 "${username}" 吗？此操作不可恢复。`)) {
+                return;
+            }
+
+            const token = localStorage.getItem('admin_token');
+
+            try {
+                const res = await fetch(API_BASE + '/admin/user/' + id, {
+                    method: 'DELETE',
+                    headers: {'Authorization': 'Bearer ' + token}
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    showMsg('删除成功', 'success');
+                    loadUsers();
+                } else {
+                    showMsg(data.error, 'error');
+                }
+
+            } catch (err) {
+                showMsg('删除失败', 'error');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('admin_token');
+            location.reload();
+        }
+
+        checkAdminLogin();
+    </script>
+</body>
+</html>

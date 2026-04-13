@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>同学录 - 查看同学</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="header">
+        <h1 id="pageTitle">📖 同学录</h1>
+        <div class="subtitle" id="pageSubtitle">2027届1班 · 看看小伙伴们</div>
+    </div>
+
+    <nav class="nav">
+        <a href="/static/index.html">🏠 首页</a>
+        <a href="/static/students.html" class="active">👥 同学录</a>
+        <a href="/static/profile.html">✨ 我的资料</a>
+    </nav>
+
+    <div class="container">
+        <div id="loading" style="text-align:center;padding:40px;">加载中...</div>
+        <div id="error" class="message-box error hidden"></div>
+        <div id="studentsGrid" class="students-grid"></div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+
+        // 加载网站设置
+        async function loadSiteTitle() {
+            try {
+                const res = await fetch(API_BASE + '/settings');
+                const data = await res.json();
+                if (data.success) {
+                    document.title = data.site_title + ' - 同学录';
+                    document.getElementById('pageTitle').textContent = '📖 ' + data.site_title;
+                    document.getElementById('pageSubtitle').textContent = data.site_subtitle;
+                }
+            } catch (e) {}
+        }
+
+        async function loadStudents() {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                alert('请先登录');
+                location.href = '/static/index.html';
+                return;
+            }
+
+            try {
+                const res = await fetch(API_BASE + '/students', {
+                    headers: {'Authorization': 'Bearer ' + token}
+                });
+
+                if (res.status === 401) {
+                    alert('登录已过期，请重新登录');
+                    localStorage.clear();
+                    location.href = '/static/index.html';
+                    return;
+                }
+
+                const data = await res.json();
+
+                if (!data.success) {
+                    throw new Error(data.error);
+                }
+
+                renderStudents(data.students);
+
+            } catch (err) {
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('error').textContent = err.message;
+                document.getElementById('error').classList.remove('hidden');
+            }
+        }
+
+        function renderStudents(students) {
+            document.getElementById('loading').classList.add('hidden');
+
+            const grid = document.getElementById('studentsGrid');
+
+            if (students.length === 0) {
+                grid.innerHTML = '<p style="text-align:center;grid-column:1/-1;color:#888;">还没有同学注册，快来成为第一个吧～</p>';
+                return;
+            }
+
+            students.forEach(s => {
+                // 获取名字首字
+                const initial = s.username.charAt(0);
+
+                // 毕业留言截取
+                const message = s.message ? (s.message.length > 30 ? s.message.substring(0, 30) + '...' : s.message) : '还没有留言';
+
+                const card = document.createElement('div');
+                card.className = 'student-card';
+                card.innerHTML = `
+                    <div class="avatar">${initial}</div>
+                    <div class="name">${s.username}</div>
+                    ${s.birth_date ? `<small style="color:#888;">生日: ${s.birth_date}</small>` : ''}
+                    ${s.wechat ? `<div style="margin-top:8px;"><small>📱 ${s.wechat}</small></div>` : ''}
+                    ${s.wechat_qr ? `<div class="qr-code"><img src="${s.wechat_qr}" alt="微信二维码"></div>` : ''}
+                    <div class="message">💬 ${message}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        loadSiteTitle();
+        loadStudents();
+    </script>
+</body>
+</html>
