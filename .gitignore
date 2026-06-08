@@ -34,3 +34,10 @@ composer.lock
 node_modules/
 npm-debug.log
 yarn-error.log
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
